@@ -415,6 +415,9 @@ export default {
     measuredistance: {
       description: 'Změří vzdálenost a přírůstky mezi dvěma body'
     },
+    measurecalibrate: {
+      description: 'Kalibruje měřítko měření podle známé vzdálenosti'
+    },
     measurecontinuous: {
       description:
         'Měří řetězené vzdálenosti postupným zadáváním bodů, dokud nestisknete Enter nebo Zrušit'

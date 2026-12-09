@@ -2,7 +2,10 @@ import type { AcTrHtmlGroup } from '@mlightcad/three-renderer'
 
 import type { AcEdBaseView } from '../../editor/index.js'
 import { acapNotifyUndoStackChanged } from '../../util/AcApDatabaseEdit.js'
-import { resetMeasurementUnitOverride } from '../../util/AcApMeasurementUnits.js'
+import {
+  resetMeasurementCalibration,
+  resetMeasurementUnitOverride
+} from '../../util/AcApMeasurementUnits.js'
 import {
   acapCloneMeasurementStyle,
   type AcApMeasurementStyle
@@ -300,6 +303,7 @@ export function resetMeasurementSession(): void {
   getMeasurementHistory().clear()
   resetMeasurementStyleState()
   resetMeasurementUnitOverride()
+  resetMeasurementCalibration()
   resetMeasurementVisibility()
 }
 

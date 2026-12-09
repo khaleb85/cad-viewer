@@ -392,6 +392,9 @@ export default {
     measuredistance: {
       description: '두 점 사이의 거리와 증분 값을 측정합니다'
     },
+    measurecalibrate: {
+      description: '알려진 거리로 측정 축척을 보정합니다'
+    },
     measurecontinuous: {
       description:
         'Enter 또는 취소할 때까지 연속으로 점을 선택하여 연결된 거리를 측정합니다'

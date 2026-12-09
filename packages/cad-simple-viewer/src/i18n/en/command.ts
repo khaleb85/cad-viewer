@@ -415,6 +415,9 @@ export default {
     measuredistance: {
       description: 'Measures the distance and delta values between two points'
     },
+    measurecalibrate: {
+      description: 'Calibrates the measurement scale from a known distance'
+    },
     measurecontinuous: {
       description:
         'Measures chained distances by picking successive points until Enter or Cancel'

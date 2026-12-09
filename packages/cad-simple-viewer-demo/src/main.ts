@@ -1,10 +1,25 @@
 import {
+  type AcApContext,
   AcApDocManager,
+  AcApMeasureDrawCmd,
+  AcApMeasureSegmentPreview,
   AcApOpenDatabaseOptions,
+  acapPickMeasureSegment,
   AcApSettingManager,
   AcEdOpenMode,
   AcEdSelectionEventArgs,
-  eventBus
+  type AcTrView2d,
+  clearMeasurementCalibration,
+  eventBus,
+  formatMeasurementLength,
+  getMeasurementCalibration,
+  getMeasurementUnitOverride,
+  MEASUREMENT_LENGTH_UNIT_FOLLOW_DRAWING,
+  refreshMeasurementValueLabels,
+  resetMeasurementUnitOverride,
+  setMeasurementCalibration,
+  setMeasurementUnitOverride,
+  subscribeMeasurementCalibration
 } from '@mlightcad/cad-simple-viewer'
 import {
   AcDbDatabase,
@@ -16,22 +31,22 @@ import {
 import { registerLibreDwgConverter } from './registerLibreDwg'
 
 interface CadLayerInfo {
-  name: string;
-  color: string;
-  cssColor: string;
-  isOff: boolean;
-  isLocked: boolean;
-  isHidden: boolean;
-  isInUse: boolean;
-  isPlottable: boolean;
-  linetype: string;
-  lineWeight: number;
+  name: string
+  color: string
+  cssColor: string
+  isOff: boolean
+  isLocked: boolean
+  isHidden: boolean
+  isInUse: boolean
+  isPlottable: boolean
+  linetype: string
+  lineWeight: number
 }
 
 interface CadLayoutInfo {
-  name: string;
-  tabOrder: number;
-  isActive: boolean;
+  name: string
+  tabOrder: number
+  isActive: boolean
 }
 
 type CadPropertyType =
@@ -48,36 +63,114 @@ type CadPropertyType =
   | 'boolean'
 
 interface CadPropertyItem {
-  label: string;
-  value: string;
-  rawValue: number | string | boolean | null;
-  propertyType: CadPropertyType;
+  label: string
+  value: string
+  rawValue: number | string | boolean | null
+  propertyType: CadPropertyType
 }
 
 interface CadPropertyCategory {
-  categoryName: string;
-  properties: CadPropertyItem[];
+  categoryName: string
+  properties: CadPropertyItem[]
 }
 
 interface CadSelectedEntity {
-  type: string;
-  name?: string;
-  layer: string;
-  objectId: string;
-  categories: CadPropertyCategory[];
+  type: string
+  name?: string
+  layer: string
+  objectId: string
+  categories: CadPropertyCategory[]
 }
 
 interface CadDocumentUnits {
-  insunits: number;
-  insunitsName: string;
-  measurement: 'imperial' | 'metric';
-  unitSuffix: string;
+  insunits: number
+  insunitsName: string
+  measurement: 'imperial' | 'metric'
+  unitSuffix: string
+}
+
+type CadMeasureUnit = 'mm' | 'cm' | 'm' | 'ft'
+
+/** INSUNITS code of each unit the host offers for calibration. */
+const CAD_MEASURE_UNIT_CODES: Record<CadMeasureUnit, number> = {
+  mm: 4,
+  cm: 5,
+  m: 6,
+  ft: 2
+}
+
+/** Display unit of the measurements: `'drawing'` follows the file/calibration. */
+interface CadDisplayUnits {
+  unit: CadMeasureUnit | 'drawing'
+  /** Decimal places (LUPREC override); `null` follows the drawing. */
+  precision: number | null
+}
+
+/** Calibration of the active layout: 1 drawing unit = `factor` `unit`. */
+interface CadMeasureScale {
+  factor: number
+  unit: CadMeasureUnit
+}
+
+/** Two points picked for calibration, measured in drawing units. */
+interface CadCalibrationPick {
+  distance: number
+  /** Distance as the measurements show it now (current scale and units). */
+  label: string
+}
+
+/**
+ * Picks the two calibration points with the measurement snap and preview and
+ * hands the distance to the host, which asks for the real length. The picked
+ * segment stays on screen until {@link endPreview}.
+ */
+class CoordlyCalibratePickCmd extends AcApMeasureDrawCmd {
+  private pending?: (pick: CadCalibrationPick | null) => void
+  private preview?: AcApMeasureSegmentPreview
+
+  endPreview() {
+    this.preview?.dispose()
+    this.preview = undefined
+  }
+
+  /** Resolves with the next pick; a pick already waiting resolves `null`. */
+  waitForPick(): Promise<CadCalibrationPick | null> {
+    this.pending?.(null)
+    this.endPreview()
+    return new Promise(resolve => {
+      this.pending = resolve
+    })
+  }
+
+  async execute(context: AcApContext) {
+    let pick: CadCalibrationPick | null = null
+    try {
+      await this.withMeasureInput(context, async () => {
+        const picked = await acapPickMeasureSegment(context)
+        if (!picked || !('distance' in picked)) return
+        if (picked.distance > 0) {
+          this.preview = new AcApMeasureSegmentPreview(
+            context.view as AcTrView2d,
+            context.doc.database,
+            picked
+          )
+        }
+        pick = {
+          distance: picked.distance,
+          label: formatMeasurementLength(context.doc.database, picked.distance)
+        }
+      })
+    } finally {
+      this.pending?.(pick)
+      this.pending = undefined
+    }
+  }
 }
 
 interface CadSelectionData {
-  entities: CadSelectedEntity[];
-  count: number;
-  units: CadDocumentUnits;
+  entities: CadSelectedEntity[]
+  count: number
+  units: CadDocumentUnits
 }
 
 class CadViewerApp {
@@ -135,10 +228,35 @@ class CadViewerApp {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).viewerInstance = AcApDocManager.instance
 
+        const calibratePick = new CoordlyCalibratePickCmd()
+        AcApDocManager.instance.commandManager.addCommand(
+          'USER',
+          'coordlycalibratepick',
+          'coordlycalibratepick',
+          calibratePick
+        )
+        const emitMeasureScale = () => {
+          window.dispatchEvent(
+            new CustomEvent('cad-measure-scale-changed', {
+              detail: this.getMeasureScale()
+            })
+          )
+        }
+        subscribeMeasurementCalibration(emitMeasureScale)
+        // Calibration is per layout: the indicator follows the active one.
+        acdbHostApplicationServices().layoutManager.events.layoutSwitched.addEventListener(
+          () => {
+            calibratePick.endPreview()
+            queueMicrotask(emitMeasureScale)
+          }
+        )
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ;(window as any).helpers = {
           switchLayout: (layoutName: string) => {
-            acdbHostApplicationServices().layoutManager.setCurrentLayout(layoutName)
+            acdbHostApplicationServices().layoutManager.setCurrentLayout(
+              layoutName
+            )
           },
           getLayouts: (): CadLayoutInfo[] => {
             const db = acdbHostApplicationServices().workingDatabase
@@ -232,6 +350,65 @@ class CadViewerApp {
             const db = AcApDocManager.instance.curDocument?.database
             if (!db) return null
             return this.getDocumentUnits(db)
+          },
+          /** Picks two points; resolves `null` on Esc or another command. */
+          pickCalibrationPoints:
+            async (): Promise<CadCalibrationPick | null> => {
+              const commandManager = AcApDocManager.instance.commandManager
+              if (commandManager.activeCommand)
+                await commandManager.cancelActive()
+              const pick = calibratePick.waitForPick()
+              AcApDocManager.instance.sendStringToExecute(
+                'coordlycalibratepick'
+              )
+              return pick
+            },
+          setMeasureScale: (factor: number, unit: CadMeasureUnit): boolean => {
+            const code = CAD_MEASURE_UNIT_CODES[unit]
+            if (code == null) return false
+            const ok = setMeasurementCalibration({ factor, unit: code })
+            if (ok) {
+              calibratePick.endPreview()
+              this.refreshMeasureLabels()
+            }
+            return ok
+          },
+          /** Removes the picked segment left on screen by `pickCalibrationPoints`. */
+          cancelCalibration: () => calibratePick.endPreview(),
+          getMeasureScale: (): CadMeasureScale | null => this.getMeasureScale(),
+          /**
+           * Display unit and precision of the measurements (session only; the
+           * document open resets them, so the host reapplies on `cad-file-loaded`).
+           */
+          setDisplayUnits: ({ unit, precision }: CadDisplayUnits): boolean => {
+            const lengthUnit =
+              unit === 'drawing'
+                ? MEASUREMENT_LENGTH_UNIT_FOLLOW_DRAWING
+                : CAD_MEASURE_UNIT_CODES[unit]
+            if (lengthUnit == null) return false
+            if (precision != null && !(precision >= 0 && precision <= 8)) {
+              return false
+            }
+            // Reset first: `null` precision must drop a previous override.
+            resetMeasurementUnitOverride()
+            setMeasurementUnitOverride({
+              lengthUnit,
+              luprec: precision ?? undefined
+            })
+            this.refreshMeasureLabels()
+            return true
+          },
+          getDisplayUnits: (): CadDisplayUnits => {
+            const override = getMeasurementUnitOverride()
+            const unit =
+              (Object.keys(CAD_MEASURE_UNIT_CODES) as CadMeasureUnit[]).find(
+                key => CAD_MEASURE_UNIT_CODES[key] === override.lengthUnit
+              ) ?? 'drawing'
+            return { unit, precision: override.luprec ?? null }
+          },
+          resetMeasureScale: () => {
+            clearMeasurementCalibration()
+            this.refreshMeasureLabels()
           }
         }
 
@@ -276,12 +453,12 @@ class CadViewerApp {
         properties: [
           this.makeFallbackItem('Tipo', entity.type, 'string'),
           this.makeFallbackItem('Layer', entity.layer, 'layer'),
+          this.makeFallbackItem('Cor', entity.color?.toString() ?? '', 'color'),
           this.makeFallbackItem(
-            'Cor',
-            entity.color?.toString() ?? '',
-            'color'
+            'Tipo de Linha',
+            entity.lineType ?? '',
+            'linetype'
           ),
-          this.makeFallbackItem('Tipo de Linha', entity.lineType ?? '', 'linetype'),
           this.makeFallbackItem(
             'Espessura',
             entity.lineWeight ?? null,
@@ -301,7 +478,8 @@ class CadViewerApp {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private buildPropertyItem(db: AcDbDatabase, prop: any): CadPropertyItem {
-    const propertyType: CadPropertyType = (prop.type ?? 'string') as CadPropertyType
+    const propertyType: CadPropertyType = (prop.type ??
+      'string') as CadPropertyType
     let rawValue: number | string | boolean | null = null
     let value = ''
 
@@ -366,6 +544,21 @@ class CadViewerApp {
     } catch {
       return String(value)
     }
+  }
+
+  private getMeasureScale(): CadMeasureScale | null {
+    const calibration = getMeasurementCalibration()
+    if (!calibration) return null
+    const unit = (Object.keys(CAD_MEASURE_UNIT_CODES) as CadMeasureUnit[]).find(
+      key => CAD_MEASURE_UNIT_CODES[key] === calibration.unit
+    )
+    return unit ? { factor: calibration.factor, unit } : null
+  }
+
+  private refreshMeasureLabels() {
+    const view = AcApDocManager.instance.curView
+    const db = AcApDocManager.instance.curDocument?.database
+    if (view && db) refreshMeasurementValueLabels(view, db)
   }
 
   private getDocumentUnits(db: AcDbDatabase): CadDocumentUnits {

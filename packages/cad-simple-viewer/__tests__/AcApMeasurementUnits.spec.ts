@@ -2,15 +2,22 @@ import type { AcDbDatabase } from '@mlightcad/data-model'
 import { AcDbLinearUnits } from '@mlightcad/data-model'
 
 import {
+  clearMeasurementCalibration,
   formatMeasurementAngle,
   formatMeasurementArea,
   formatMeasurementLength,
   formatMeasurementValue,
   getEffectiveMeasurementUnits,
+  getMeasurementCalibration,
   getMeasurementUnitOverride,
   MEASUREMENT_LENGTH_UNIT_FOLLOW_DRAWING,
+  measurementCalibrationFactor,
+  resetMeasurementCalibration,
   resetMeasurementUnitOverride,
-  setMeasurementUnitOverride
+  setMeasurementCalibration,
+  setMeasurementCalibrationLayout,
+  setMeasurementUnitOverride,
+  subscribeMeasurementCalibration
 } from '../src/util/AcApMeasurementUnits'
 
 function mockDb(options?: {
@@ -178,5 +185,91 @@ describe('AcApMeasurementUnits', () => {
       MEASUREMENT_LENGTH_UNIT_FOLLOW_DRAWING
     )
     expect(formatMeasurementLength(db, 1000)).toBe('L1000.0000:2 mm')
+  })
+})
+
+describe('AcApMeasurementUnits calibration', () => {
+  beforeEach(() => {
+    setMeasurementCalibrationLayout('model')
+  })
+
+  afterEach(() => {
+    resetMeasurementUnitOverride()
+    resetMeasurementCalibration()
+  })
+
+  it('computes the factor from a measured and a real length', () => {
+    expect(measurementCalibrationFactor(250, 5)).toBe(0.02)
+    expect(measurementCalibrationFactor(0, 5)).toBeUndefined()
+    expect(measurementCalibrationFactor(250, 0)).toBeUndefined()
+    expect(measurementCalibrationFactor(250, -1)).toBeUndefined()
+  })
+
+  it('scales lengths by the factor and labels them in the calibration unit', () => {
+    const db = mockDb({ insunits: 0 })
+    setMeasurementCalibration({ factor: 0.02, unit: 6 })
+
+    expect(formatMeasurementLength(db, 250)).toBe('L5.0000:2 m')
+  })
+
+  it('scales areas by the square of the factor', () => {
+    const db = mockDb({ insunits: 0 })
+    setMeasurementCalibration({ factor: 2, unit: 6 })
+
+    expect(formatMeasurementArea(db, 3)).toBe('L12.0000:2 m²')
+  })
+
+  it('leaves angles and coordinates uncalibrated', () => {
+    const db = mockDb()
+    const angle = formatMeasurementAngle(db, 1)
+    setMeasurementCalibration({ factor: 2, unit: 6 })
+
+    expect(formatMeasurementAngle(db, 1)).toBe(angle)
+    expect(
+      formatMeasurementValue(db, { kind: 'coordinate', x: 10, y: 20 })
+    ).toBe('X L10.0000:2 mm  Y L20.0000:2 mm')
+    expect(formatMeasurementValue(db, { kind: 'length', value: 10 })).toBe(
+      'L20.0000:2 m'
+    )
+  })
+
+  it('converts calibrated values to the selected length unit', () => {
+    const db = mockDb({ insunits: 0 })
+    setMeasurementCalibration({ factor: 0.02, unit: 6 })
+    setMeasurementUnitOverride({ lengthUnit: 5 })
+
+    expect(formatMeasurementLength(db, 250)).toBe('L500.0000:2 cm')
+    expect(formatMeasurementArea(db, 2500)).toBe('L10000.0000:2 cm²')
+  })
+
+  it('keeps one calibration per layout', () => {
+    const db = mockDb()
+    setMeasurementCalibration({ factor: 2, unit: 6 }, 'sheet')
+
+    expect(formatMeasurementLength(db, 10)).toBe('L10.0000:2 mm')
+    expect(formatMeasurementLength(db, 10, undefined, 'sheet')).toBe(
+      'L20.0000:2 m'
+    )
+    setMeasurementCalibrationLayout('sheet')
+    expect(formatMeasurementLength(db, 10)).toBe('L20.0000:2 m')
+  })
+
+  it('returns to the drawing scale when cleared', () => {
+    const db = mockDb()
+    const listener = jest.fn()
+    const unsubscribe = subscribeMeasurementCalibration(listener)
+    setMeasurementCalibration({ factor: 2, unit: 6 })
+    clearMeasurementCalibration()
+    unsubscribe()
+
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(getMeasurementCalibration()).toBeUndefined()
+    expect(formatMeasurementLength(db, 10)).toBe('L10.0000:2 mm')
+  })
+
+  it('rejects a factor that is not positive', () => {
+    expect(setMeasurementCalibration({ factor: 0, unit: 6 })).toBe(false)
+    expect(setMeasurementCalibration({ factor: NaN, unit: 6 })).toBe(false)
+    expect(getMeasurementCalibration()).toBeUndefined()
   })
 })

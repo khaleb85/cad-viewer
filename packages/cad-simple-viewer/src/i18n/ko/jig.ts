@@ -836,6 +836,47 @@ export default {
     firstPoint: '첫 번째 점 지정',
     nextPoint: '다음 점 지정 (또는 Enter 키를 눌러 완료)'
   },
+  measureCalibrate: {
+    firstPoint: '알려진 거리의 첫 번째 점 지정',
+    secondPoint: '알려진 거리의 두 번째 점 지정',
+    realLength: '실제 길이 입력',
+    unit: '실제 길이의 단위 선택',
+    samePoints: '두 점이 일치합니다. 서로 다른 두 점을 선택하세요',
+    applied: '측정 축척이 보정되었습니다',
+    cleared: '측정 축척이 도면 축척으로 복원되었습니다',
+    keywords: {
+      original: {
+        display: '원래대로(O)',
+        local: '원래대로',
+        global: 'Original'
+      },
+      millimeters: {
+        display: '밀리미터(MI)',
+        local: '밀리미터',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: '센티미터(C)',
+        local: '센티미터',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: '미터(M)',
+        local: '미터',
+        global: 'Meters'
+      },
+      inches: {
+        display: '인치(I)',
+        local: '인치',
+        global: 'Inches'
+      },
+      feet: {
+        display: '피트(F)',
+        local: '피트',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: '첫 번째 점 지정',
     secondPoint: '두 번째 점 지정'

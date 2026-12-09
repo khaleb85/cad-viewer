@@ -185,6 +185,99 @@ export function resetMeasurementUnitOverride(): void {
 }
 
 /**
+ * User calibration of the drawing scale: one drawing unit measures `factor`
+ * real `unit`s. Used for drawings without INSUNITS or drawn out of scale.
+ */
+export interface AcApMeasurementCalibration {
+  /** Real length of one drawing unit, expressed in {@link unit}. */
+  factor: number
+  /** INSUNITS code of the real unit the calibration was entered in. */
+  unit: number
+}
+
+/** Calibrations keyed by layout BTR id ('' when no layout is known). */
+const measurementCalibrations = new Map<string, AcApMeasurementCalibration>()
+let activeCalibrationLayoutId = ''
+const calibrationListeners = new Set<() => void>()
+
+function calibrationKey(layoutId?: string): string {
+  return layoutId ?? activeCalibrationLayoutId
+}
+
+function notifyCalibrationChanged(): void {
+  for (const listener of calibrationListeners) listener()
+}
+
+/**
+ * Factor that maps a measured drawing length onto a known real length, or
+ * `undefined` when either length is not a positive finite number.
+ */
+export function measurementCalibrationFactor(
+  measured: number,
+  real: number
+): number | undefined {
+  if (!(measured > 0) || !(real > 0)) return undefined
+  const factor = real / measured
+  return Number.isFinite(factor) ? factor : undefined
+}
+
+/**
+ * Set the layout whose calibration applies when a formatter call does not name
+ * one. The view calls this whenever its active layout changes.
+ */
+export function setMeasurementCalibrationLayout(layoutId: string): void {
+  activeCalibrationLayoutId = layoutId
+}
+
+/** Calibration of `layoutId` (default: active layout), if any. */
+export function getMeasurementCalibration(
+  layoutId?: string
+): AcApMeasurementCalibration | undefined {
+  const calibration = measurementCalibrations.get(calibrationKey(layoutId))
+  return calibration ? { ...calibration } : undefined
+}
+
+/**
+ * Calibrate `layoutId` (default: active layout). Lengths are multiplied by
+ * `factor`, areas by its square; angles and coordinates are not affected.
+ * Ignored when the factor is not a positive finite number.
+ */
+export function setMeasurementCalibration(
+  calibration: AcApMeasurementCalibration,
+  layoutId?: string
+): boolean {
+  const { factor, unit } = calibration
+  if (!(factor > 0) || !Number.isFinite(factor)) return false
+  measurementCalibrations.set(calibrationKey(layoutId), { factor, unit })
+  notifyCalibrationChanged()
+  return true
+}
+
+/** Back to the drawing scale on `layoutId` (default: active layout). */
+export function clearMeasurementCalibration(layoutId?: string): void {
+  if (measurementCalibrations.delete(calibrationKey(layoutId))) {
+    notifyCalibrationChanged()
+  }
+}
+
+/** Drop every calibration (document open / tests). */
+export function resetMeasurementCalibration(): void {
+  const hadCalibration = measurementCalibrations.size > 0
+  measurementCalibrations.clear()
+  if (hadCalibration) notifyCalibrationChanged()
+}
+
+/** Notify when a calibration is set or cleared. Returns the unsubscribe. */
+export function subscribeMeasurementCalibration(
+  listener: () => void
+): () => void {
+  calibrationListeners.add(listener)
+  return () => {
+    calibrationListeners.delete(listener)
+  }
+}
+
+/**
  * True when a ribbon override differs from the drawing header. Formatting then
  * patches private header fields for the duration of one formatter call and
  * restores them — it never writes LUNITS / LUPREC / AUNITS / AUPREC sysvars.
@@ -218,8 +311,7 @@ function withMeasurementFormatContext<T>(
 ): T {
   const units = getEffectiveMeasurementUnits(db)
   const lunitsForFormat =
-    formatPatch?.forceDecimalLength &&
-    isDrawingNativeLengthFormat(units.lunits)
+    formatPatch?.forceDecimalLength && isDrawingNativeLengthFormat(units.lunits)
       ? AcDbLinearUnits.Decimal
       : units.lunits
   const needsPatch =
@@ -248,6 +340,19 @@ function withMeasurementFormatContext<T>(
   }
 }
 
+/**
+ * Pads the first decimal number of `text` to `precision` places. The
+ * formatter strips trailing zeros (`2.400` → `2.4`); a precision the user
+ * picked explicitly should show them, as other CAD viewers do.
+ */
+function padDecimalZeros(text: string, precision: number): string {
+  if (precision <= 0) return text
+  return text.replace(/(\d+)(?:([.,])(\d*))?/, (_match, int, sep, frac) => {
+    const digits = (frac ?? '').padEnd(precision, '0')
+    return `${int}${sep ?? '.'}${digits}`
+  })
+}
+
 /** Format a linear value without applying a physical-unit conversion. */
 function formatMeasurementLengthRaw(
   db: AcDbDatabase,
@@ -255,11 +360,19 @@ function formatMeasurementLengthRaw(
   options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS,
   formatPatch?: { forceDecimalLength?: boolean }
 ): string {
-  return withMeasurementFormatContext(
+  const text = withMeasurementFormatContext(
     db,
     () => db.formatter.formatLength(value, options),
     formatPatch
   )
+  const precision = measurementUnitOverride.luprec
+  if (precision == null) return text
+  const units = getEffectiveMeasurementUnits(db)
+  const isDecimal =
+    units.lunits === AcDbLinearUnits.Decimal ||
+    (formatPatch?.forceDecimalLength &&
+      isDrawingNativeLengthFormat(units.lunits))
+  return isDecimal ? padDecimalZeros(text, precision) : text
 }
 
 /** Merge caller flags with converted-length defaults (units suffix always off). */
@@ -293,50 +406,96 @@ function convertedLengthUnit(db: AcDbDatabase): number | undefined {
   return target
 }
 
-/** Format a linear distance using effective measurement units. */
-export function formatMeasurementLength(
+/**
+ * Calibrated display unit: the selected length unit, or the calibration unit
+ * when the user follows the drawing.
+ */
+function calibratedLengthUnit(calibration: AcApMeasurementCalibration): number {
+  const target = measurementUnitOverride.lengthUnit
+  return target == null || target === MEASUREMENT_LENGTH_UNIT_FOLLOW_DRAWING
+    ? calibration.unit
+    : target
+}
+
+/** Format an already converted value and append `symbol` (with `power`). */
+function formatConvertedLength(
   db: AcDbDatabase,
   value: number,
-  options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS
+  options: AcDbFormatterOptions,
+  unit: number,
+  power: '' | '²'
 ): string {
-  const target = convertedLengthUnit(db)
-  if (target == null) {
-    return formatMeasurementLengthRaw(db, value, options)
-  }
-
-  const fromUnit = db.insunits ?? 0
-  const scaled = convertLengthValue(value, fromUnit, target)
   const text = formatMeasurementLengthRaw(
     db,
-    scaled,
+    value,
     convertedLengthFormatOptions(options),
     { forceDecimalLength: true }
   )
-  const symbol = measurementLengthUnitSymbol(target)
-  return symbol ? `${text} ${symbol}` : text
+  const symbol = measurementLengthUnitSymbol(unit)
+  return symbol ? `${text} ${symbol}${power}` : `${text}${power}`
 }
 
-/** Format an area using effective measurement units (length unit squared). */
+/** Length label in effective units, without applying any calibration. */
+function formatUncalibratedLength(
+  db: AcDbDatabase,
+  value: number,
+  options: AcDbFormatterOptions
+): string {
+  const target = convertedLengthUnit(db)
+  if (target == null) return formatMeasurementLengthRaw(db, value, options)
+  const scaled = convertLengthValue(value, db.insunits ?? 0, target)
+  return formatConvertedLength(db, scaled, options, target, '')
+}
+
+/**
+ * Format a linear distance using effective measurement units and the
+ * calibration of `layoutId` (default: active layout).
+ */
+export function formatMeasurementLength(
+  db: AcDbDatabase,
+  value: number,
+  options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS,
+  layoutId?: string
+): string {
+  const calibration = getMeasurementCalibration(layoutId)
+  if (!calibration) return formatUncalibratedLength(db, value, options)
+
+  const target = calibratedLengthUnit(calibration)
+  const scaled = convertLengthValue(
+    value * calibration.factor,
+    calibration.unit,
+    target
+  )
+  return formatConvertedLength(db, scaled, options, target, '')
+}
+
+/**
+ * Format an area using effective measurement units (length unit squared) and
+ * the calibration of `layoutId` (default: active layout).
+ */
 export function formatMeasurementArea(
   db: AcDbDatabase,
   value: number,
-  options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS
+  options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS,
+  layoutId?: string
 ): string {
+  const calibration = getMeasurementCalibration(layoutId)
+  if (calibration) {
+    const target = calibratedLengthUnit(calibration)
+    const scaled = convertAreaValue(
+      value * calibration.factor * calibration.factor,
+      calibration.unit,
+      target
+    )
+    return formatConvertedLength(db, scaled, options, target, '²')
+  }
+
   const target = convertedLengthUnit(db)
   if (target == null) {
     return `${formatMeasurementLengthRaw(db, value, options)}²`
   }
-
-  const fromUnit = db.insunits ?? 0
-  const scaled = convertAreaValue(value, fromUnit, target)
-  const text = formatMeasurementLengthRaw(
-    db,
-    scaled,
-    convertedLengthFormatOptions(options),
-    { forceDecimalLength: true }
-  )
-  const symbol = measurementLengthUnitSymbol(target)
-  return symbol ? `${text} ${symbol}²` : `${text}²`
+  const scaled = convertAreaValue(value, db.insunits ?? 0, target)
+  return formatConvertedLength(db, scaled, options, target, '²')
 }
 
 /**
@@ -398,21 +557,27 @@ export function formatMeasurementAngle(
   })
 }
 
-/** Format a stored measurement value for a badge label. */
+/**
+ * Format a stored measurement value for a badge label, calibrated for
+ * `layoutId` (default: active layout). Coordinates are positions in the
+ * drawing and are never calibrated.
+ */
 export function formatMeasurementValue(
   db: AcDbDatabase,
-  value: AcApMeasurementValue
+  value: AcApMeasurementValue,
+  layoutId?: string
 ): string {
+  const options = MEASUREMENT_LENGTH_FORMAT_OPTIONS
   switch (value.kind) {
     case 'length':
-      return formatMeasurementLength(db, value.value)
+      return formatMeasurementLength(db, value.value, options, layoutId)
     case 'area':
-      return formatMeasurementArea(db, value.value)
+      return formatMeasurementArea(db, value.value, options, layoutId)
     case 'angle':
       return formatMeasurementAngle(db, value.radians)
     case 'coordinate': {
-      const x = formatMeasurementLength(db, value.x)
-      const y = formatMeasurementLength(db, value.y)
+      const x = formatUncalibratedLength(db, value.x, options)
+      const y = formatUncalibratedLength(db, value.y, options)
       return `X ${x}  Y ${y}`
     }
   }

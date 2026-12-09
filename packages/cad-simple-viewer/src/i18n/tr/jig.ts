@@ -914,6 +914,47 @@ export default {
     firstPoint: 'İlk noktayı belirtin',
     nextPoint: 'Sonraki noktayı belirtin (bitirmek için Enter\'a basın)'
   },
+  measureCalibrate: {
+    firstPoint: 'Bilinen mesafenin ilk noktasını belirtin',
+    secondPoint: 'Bilinen mesafenin ikinci noktasını belirtin',
+    realLength: 'Gerçek uzunluğu girin',
+    unit: 'Gerçek uzunluğun birimini seçin',
+    samePoints: 'İki nokta çakışıyor. İki farklı nokta seçin',
+    applied: 'Ölçüm ölçeği kalibre edildi',
+    cleared: 'Ölçüm ölçeği çizim ölçeğine döndürüldü',
+    keywords: {
+      original: {
+        display: 'Orijinal(O)',
+        local: 'Orijinal',
+        global: 'Original'
+      },
+      millimeters: {
+        display: 'Milimetre(MI)',
+        local: 'Milimetre',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: 'Santimetre(C)',
+        local: 'Santimetre',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: 'Metre(M)',
+        local: 'Metre',
+        global: 'Meters'
+      },
+      inches: {
+        display: 'İnç(I)',
+        local: 'İnç',
+        global: 'Inches'
+      },
+      feet: {
+        display: 'Fit(F)',
+        local: 'Fit',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: 'İlk noktayı belirtin',
     secondPoint: 'İkinci noktayı belirtin'

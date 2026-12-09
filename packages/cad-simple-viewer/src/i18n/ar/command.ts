@@ -393,6 +393,9 @@ export default {
     measuredistance: {
       description: 'قياس المسافة وفروق الإحداثيات بين نقطتين'
     },
+    measurecalibrate: {
+      description: 'معايرة مقياس القياس من مسافة معروفة'
+    },
     measurecontinuous: {
       description: 'قياس مسافات متسلسلة باختيار نقاط متتالية حتى Enter أو إلغاء'
     },

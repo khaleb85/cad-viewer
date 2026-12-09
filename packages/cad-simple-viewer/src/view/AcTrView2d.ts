@@ -107,6 +107,7 @@ import {
   acapResolveContentFrameBox,
   acapResolveLayoutFrameBox
 } from '../util/AcApLayoutViewFraming.js'
+import { setMeasurementCalibrationLayout } from '../util/AcApMeasurementUnits.js'
 import {
   collectTextStyleFontNames,
   planTextStyleFontPreload
@@ -1792,6 +1793,7 @@ export class AcTrView2d extends AcEdBaseView {
     this._layoutViewManager.activeLayoutBtrId = value
     this._scene.activeLayoutBtrId = value
     this.htmlTransientManager.setActiveLayoutId(value)
+    setMeasurementCalibrationLayout(value)
     this._isDirty = true
     if (previous !== value) {
       // Viewport drill-through hints are layout-local; drop them on switch so

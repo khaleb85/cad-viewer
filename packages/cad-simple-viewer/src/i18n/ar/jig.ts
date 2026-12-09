@@ -912,6 +912,47 @@ export default {
     firstPoint: 'حدد النقطة الأولى',
     nextPoint: 'حدد النقطة التالية (أو اضغط Enter للإنهاء)'
   },
+  measureCalibrate: {
+    firstPoint: 'حدد النقطة الأولى لمسافة معروفة',
+    secondPoint: 'حدد النقطة الثانية للمسافة المعروفة',
+    realLength: 'أدخل الطول الحقيقي',
+    unit: 'اختر وحدة الطول الحقيقي',
+    samePoints: 'النقطتان متطابقتان. اختر نقطتين مختلفتين',
+    applied: 'تمت معايرة مقياس القياس',
+    cleared: 'تمت استعادة مقياس الرسم',
+    keywords: {
+      original: {
+        display: 'الأصلي(O)',
+        local: 'الأصلي',
+        global: 'Original'
+      },
+      millimeters: {
+        display: 'مليمتر(MI)',
+        local: 'مليمتر',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: 'سنتيمتر(C)',
+        local: 'سنتيمتر',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: 'متر(M)',
+        local: 'متر',
+        global: 'Meters'
+      },
+      inches: {
+        display: 'بوصة(I)',
+        local: 'بوصة',
+        global: 'Inches'
+      },
+      feet: {
+        display: 'قدم(F)',
+        local: 'قدم',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: 'حدد النقطة الأولى',
     secondPoint: 'حدد النقطة الثانية'

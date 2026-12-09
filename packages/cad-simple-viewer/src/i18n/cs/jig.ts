@@ -842,6 +842,47 @@ export default {
     firstPoint: 'Zadejte první bod',
     nextPoint: 'Zadejte další bod (nebo stiskněte Enter pro dokončení)'
   },
+  measureCalibrate: {
+    firstPoint: 'Zadejte první bod známé vzdálenosti',
+    secondPoint: 'Zadejte druhý bod známé vzdálenosti',
+    realLength: 'Zadejte skutečnou délku',
+    unit: 'Vyberte jednotku skutečné délky',
+    samePoints: 'Body splývají. Vyberte dva různé body',
+    applied: 'Měřítko měření bylo kalibrováno',
+    cleared: 'Měřítko měření bylo obnoveno na měřítko výkresu',
+    keywords: {
+      original: {
+        display: 'Původní(O)',
+        local: 'Původní',
+        global: 'Original'
+      },
+      millimeters: {
+        display: 'Milimetry(MI)',
+        local: 'Milimetry',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: 'Centimetry(C)',
+        local: 'Centimetry',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: 'Metry(M)',
+        local: 'Metry',
+        global: 'Meters'
+      },
+      inches: {
+        display: 'Palce(I)',
+        local: 'Palce',
+        global: 'Inches'
+      },
+      feet: {
+        display: 'Stopy(F)',
+        local: 'Stopy',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: 'Zadejte první bod',
     secondPoint: 'Zadejte druhý bod'

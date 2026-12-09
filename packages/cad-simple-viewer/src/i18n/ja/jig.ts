@@ -841,6 +841,47 @@ export default {
     firstPoint: '1 点目を指定',
     nextPoint: '次の点を指定 (Enter キーで終了)'
   },
+  measureCalibrate: {
+    firstPoint: '既知の距離の 1 点目を指定',
+    secondPoint: '既知の距離の 2 点目を指定',
+    realLength: '実際の長さを入力',
+    unit: '実際の長さの単位を選択',
+    samePoints: '2 点が一致しています。異なる 2 点を指定してください',
+    applied: '計測スケールを校正しました',
+    cleared: '計測スケールを図面のスケールに戻しました',
+    keywords: {
+      original: {
+        display: '元に戻す(O)',
+        local: '元に戻す',
+        global: 'Original'
+      },
+      millimeters: {
+        display: 'ミリメートル(MI)',
+        local: 'ミリメートル',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: 'センチメートル(C)',
+        local: 'センチメートル',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: 'メートル(M)',
+        local: 'メートル',
+        global: 'Meters'
+      },
+      inches: {
+        display: 'インチ(I)',
+        local: 'インチ',
+        global: 'Inches'
+      },
+      feet: {
+        display: 'フィート(F)',
+        local: 'フィート',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: '1 点目を指定',
     secondPoint: '2 点目を指定'

@@ -185,7 +185,8 @@ export function listLayoutMeasurements(
 
 /**
  * Formatted badge text for a committed measurement, or an empty string when
- * the value or drawing database is unavailable.
+ * the value or drawing database is unavailable. Lengths and areas use the
+ * calibration of the measurement's own layout.
  */
 export function getMeasurementValueText(
   id: string,
@@ -193,7 +194,7 @@ export function getMeasurementValueText(
 ): string {
   const extras = extrasById.get(id)
   if (!extras?.value || !db) return ''
-  return formatMeasurementValue(db, extras.value)
+  return formatMeasurementValue(db, extras.value, extras.snapshot?.layoutId)
 }
 
 /**
@@ -433,7 +434,11 @@ export function refreshMeasurementValueLabels(
   for (const group of view.htmlTransientManager.groupsOnLayer(MEASUREMENT_LAYER)) {
     const extras = extrasById.get(group.id)
     if (!extras?.value) continue
-    const text = formatMeasurementValue(db, extras.value)
+    const text = formatMeasurementValue(
+      db,
+      extras.value,
+      extras.snapshot?.layoutId
+    )
     for (const child of group.children) {
       const badge = child as { setText?: (next: string) => void }
       badge.setText?.(text)

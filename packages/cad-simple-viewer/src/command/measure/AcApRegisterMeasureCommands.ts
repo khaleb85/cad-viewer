@@ -7,6 +7,7 @@ import { AcApClearMeasurementsCmd } from './AcApClearMeasurementsCmd.js'
 import { AcApMeasureAngleCmd } from './AcApMeasureAngleCmd.js'
 import { AcApMeasureArcCmd } from './AcApMeasureArcCmd.js'
 import { AcApMeasureAreaCmd } from './AcApMeasureAreaCmd.js'
+import { AcApMeasureCalibrateCmd } from './AcApMeasureCalibrateCmd.js'
 import { AcApMeasureContinuousCmd } from './AcApMeasureContinuousCmd.js'
 import { AcApMeasureDistanceCmd } from './AcApMeasureDistanceCmd.js'
 import { AcApMeasurementExportCmd } from './AcApMeasurementImportExportCmd.js'
@@ -38,6 +39,11 @@ export function registerMeasureCommands(
   addSystemCommand('measureangle', 'measureangle', new AcApMeasureAngleCmd())
   addSystemCommand('measurearc', 'measurearc', new AcApMeasureArcCmd())
   addSystemCommand('measurepoint', 'measurepoint', new AcApMeasurePointCmd())
+  addSystemCommand(
+    'measurecalibrate',
+    'measurecalibrate',
+    new AcApMeasureCalibrateCmd()
+  )
   addSystemCommand(
     'clearmeasurements',
     'clearmeasurements',

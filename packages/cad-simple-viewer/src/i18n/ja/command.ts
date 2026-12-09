@@ -417,6 +417,9 @@ export default {
     measuredistance: {
       description: '2 点間の距離と差分値を計測します'
     },
+    measurecalibrate: {
+      description: '既知の距離から計測スケールを校正します'
+    },
     measurecontinuous: {
       description:
         'Enter キーを押すかキャンセルするまで連続して点を指定し、連続した距離を計測します'

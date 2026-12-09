@@ -379,6 +379,9 @@ export default {
     measuredistance: {
       description: '测量两点之间的距离及坐标增量'
     },
+    measurecalibrate: {
+      description: '根据已知距离校准测量比例'
+    },
     measurecontinuous: {
       description: '连续拾取多个点测量各段距离，直到按 Enter 或取消'
     },

@@ -431,6 +431,9 @@ export default {
     measuredistance: {
       description: 'İki nokta arasındaki mesafeyi ve delta değerlerini ölçer'
     },
+    measurecalibrate: {
+      description: 'Bilinen bir mesafeden ölçüm ölçeğini kalibre eder'
+    },
     measurecontinuous: {
       description:
         'Enter veya İptal edilene kadar ardışık noktalar seçerek zincirleme mesafeleri ölçer'

@@ -791,6 +791,47 @@ export default {
     firstPoint: '指定第一个点',
     nextPoint: '指定下一个点（或按 Enter 完成）'
   },
+  measureCalibrate: {
+    firstPoint: '指定已知距离的第一个点',
+    secondPoint: '指定已知距离的第二个点',
+    realLength: '输入实际长度',
+    unit: '选择实际长度的单位',
+    samePoints: '两个点重合，请拾取两个不同的点',
+    applied: '测量比例已校准',
+    cleared: '测量比例已恢复为图形比例',
+    keywords: {
+      original: {
+        display: '原始(O)',
+        local: '原始',
+        global: 'Original'
+      },
+      millimeters: {
+        display: '毫米(MI)',
+        local: '毫米',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: '厘米(C)',
+        local: '厘米',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: '米(M)',
+        local: '米',
+        global: 'Meters'
+      },
+      inches: {
+        display: '英寸(I)',
+        local: '英寸',
+        global: 'Inches'
+      },
+      feet: {
+        display: '英尺(F)',
+        local: '英尺',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: '指定第一个点',
     secondPoint: '指定第二个点'

@@ -814,6 +814,47 @@ export default {
     firstPoint: 'Specify first point',
     nextPoint: 'Specify next point (or press Enter to finish)'
   },
+  measureCalibrate: {
+    firstPoint: 'Specify first point of a known distance',
+    secondPoint: 'Specify second point of the known distance',
+    realLength: 'Enter the real length',
+    unit: 'Select the unit of the real length',
+    samePoints: 'The two points coincide. Pick two different points',
+    applied: 'Measurement scale calibrated',
+    cleared: 'Measurement scale restored to the drawing scale',
+    keywords: {
+      original: {
+        display: 'Original(O)',
+        local: 'Original',
+        global: 'Original'
+      },
+      millimeters: {
+        display: 'Millimeters(MI)',
+        local: 'Millimeters',
+        global: 'Millimeters'
+      },
+      centimeters: {
+        display: 'Centimeters(C)',
+        local: 'Centimeters',
+        global: 'Centimeters'
+      },
+      meters: {
+        display: 'Meters(M)',
+        local: 'Meters',
+        global: 'Meters'
+      },
+      inches: {
+        display: 'Inches(I)',
+        local: 'Inches',
+        global: 'Inches'
+      },
+      feet: {
+        display: 'Feet(F)',
+        local: 'Feet',
+        global: 'Feet'
+      }
+    }
+  },
   measureDistance: {
     firstPoint: 'Specify first point',
     secondPoint: 'Specify second point'
