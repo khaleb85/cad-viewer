@@ -3,7 +3,7 @@ import {
   AcGePoint3d,
   type AcGePoint3dLike
 } from '@mlightcad/data-model'
-import { AcTrHtmlElement } from '@mlightcad/three-renderer'
+import { acTrHtmlCssColor, AcTrHtmlElement } from '@mlightcad/three-renderer'
 
 import type { AcApContext } from '../../app/index.js'
 import {
@@ -68,18 +68,26 @@ function createPointMarker(
   view: AcTrView2d,
   id: string,
   point: AcGePoint3dLike,
-  text: string
+  text: string,
+  color: string
 ): AcTrHtmlElement {
+  // CSS2DRenderer resets the anchored element's `display` every frame, so the
+  // flex centering lives on an inner element.
   const el = document.createElement('div')
-  el.textContent = text
   el.style.cssText =
-    'display:flex;align-items:center;justify-content:center;' +
-    'width:24px;height:24px;border-radius:50%;box-sizing:border-box;' +
+    `width:24px;height:24px;border-radius:50%;border:1px solid ${color};` +
+    'box-sizing:border-box;margin:0;padding:0;' +
     'background:var(--ml-ui-bg, rgba(255,255,255,0.95));' +
-    'color:var(--ml-ui-fg, #333);font:500 12px/1 sans-serif;' +
-    'margin:0;padding:0;text-align:center;' +
     'box-shadow:var(--ml-ui-shadow, 0 1px 4px rgba(0,0,0,0.2));' +
     'pointer-events:none;transform:translate(-50%,8px);'
+  const label = document.createElement('div')
+  label.textContent = text
+  label.style.cssText =
+    'display:flex;align-items:center;justify-content:center;' +
+    `width:100%;height:100%;color:${color};font:500 12px/1 sans-serif;` +
+    // Trims the font's descender room so the digit sits on the true center.
+    'text-box:trim-both cap alphabetic;'
+  el.appendChild(label)
   return new AcTrHtmlElement(el, {
     id,
     worldPosition: point,
@@ -106,11 +114,12 @@ export class AcApMeasureSegmentPreview {
       acapGetMeasurementColor(db)
     )
     this.jig.update(segment.end)
+    const color = acTrHtmlCssColor(acapGetMeasurementColor(db))
     const stamp = Date.now()
     this.markerIds = [segment.start, segment.end].map((point, index) => {
       const id = `measure-segment-point-${index}-${stamp}`
       view.htmlTransientManager.add(
-        createPointMarker(view, id, point, String(index + 1))
+        createPointMarker(view, id, point, String(index + 1), color)
       )
       return id
     })

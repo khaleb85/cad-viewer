@@ -435,11 +435,15 @@ function formatConvertedLength(
   return symbol ? `${text} ${symbol}${power}` : `${text}${power}`
 }
 
-/** Length label in effective units, without applying any calibration. */
-function formatUncalibratedLength(
+/**
+ * Length label in effective units, without applying any calibration. For
+ * values read from entities (properties): calibration corrects what is
+ * picked on screen, e.g. paper space over a scaled viewport, not entity data.
+ */
+export function formatUncalibratedLength(
   db: AcDbDatabase,
   value: number,
-  options: AcDbFormatterOptions
+  options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS
 ): string {
   const target = convertedLengthUnit(db)
   if (target == null) return formatMeasurementLengthRaw(db, value, options)
@@ -490,6 +494,15 @@ export function formatMeasurementArea(
     return formatConvertedLength(db, scaled, options, target, '²')
   }
 
+  return formatUncalibratedArea(db, value, options)
+}
+
+/** Area counterpart of {@link formatUncalibratedLength}. */
+export function formatUncalibratedArea(
+  db: AcDbDatabase,
+  value: number,
+  options: AcDbFormatterOptions = MEASUREMENT_LENGTH_FORMAT_OPTIONS
+): string {
   const target = convertedLengthUnit(db)
   if (target == null) {
     return `${formatMeasurementLengthRaw(db, value, options)}²`

@@ -11,7 +11,10 @@ import {
   type AcTrView2d,
   clearMeasurementCalibration,
   eventBus,
+  formatMeasurementAngle,
   formatMeasurementLength,
+  formatUncalibratedArea,
+  formatUncalibratedLength,
   getMeasurementCalibration,
   getMeasurementUnitOverride,
   MEASUREMENT_LENGTH_UNIT_FOLLOW_DRAWING,
@@ -29,6 +32,53 @@ import {
 } from '@mlightcad/data-model'
 
 import { registerLibreDwgConverter } from './registerLibreDwg'
+
+/**
+ * Properties shown in the display unit and precision. No calibration: entity
+ * data is in model units, calibration corrects on-screen picks (e.g. paper space).
+ */
+const LENGTH_PROPERTIES = new Set([
+  'length',
+  'arcLength',
+  'perimeter',
+  'radius',
+  'diameter',
+  'majorAxisRadius',
+  'minorAxisRadius',
+  'width',
+  'height',
+  'thickness',
+  'textHeight',
+  'startWidth',
+  'endWidth',
+  'definedWidth',
+  'textWidth',
+  'tableWidth',
+  'tableHeight',
+  'columnWidth',
+  'columnGutter',
+  'columnSpacing',
+  'rowSpacing',
+  'doglegLength',
+  'landingGap',
+  'arrowheadSize',
+  'offsetFromArc'
+])
+/** Angles stored in radians (`totalAngle` comes in degrees). */
+const ANGLE_PROPERTIES = new Set([
+  'startAngle',
+  'endAngle',
+  'rotation',
+  'textRotation',
+  'ecsRotation',
+  'patternAngle',
+  'gradientAngle',
+  'snapAngle',
+  'viewTwistAngle'
+])
+/** Positions in the drawing: file units, never converted nor calibrated. */
+const COORDINATE_PROPERTY =
+  /^(?:[xyz]|elevation|(?:position|center|start|end|location|basePoint|alignmentPoint|landingPoint|textLocation|startPosition|viewCenter|viewTarget)[XYZ]|(?:front|back)ClipZ)$/
 
 interface CadLayerInfo {
   name: string
@@ -341,10 +391,16 @@ class CadViewerApp {
             const data = this.buildSelectionData()
             return data?.entities[data.entities.length - 1] ?? null
           },
+          /** Entity length in the display unit (no calibration; see LENGTH_PROPERTIES). */
           formatLength: (value: number): string => {
             const db = AcApDocManager.instance.curDocument?.database
             if (!db) return String(value)
-            return this.formatLengthSafe(db, value)
+            return formatUncalibratedLength(db, value)
+          },
+          formatArea: (value: number): string => {
+            const db = AcApDocManager.instance.curDocument?.database
+            if (!db) return String(value)
+            return formatUncalibratedArea(db, value)
           },
           getDocumentUnits: (): CadDocumentUnits | null => {
             const db = AcApDocManager.instance.curDocument?.database
@@ -396,6 +452,7 @@ class CadViewerApp {
               luprec: precision ?? undefined
             })
             this.refreshMeasureLabels()
+            window.dispatchEvent(new CustomEvent('cad-measure-units-changed'))
             return true
           },
           getDisplayUnits: (): CadDisplayUnits => {
@@ -500,10 +557,7 @@ class CadViewerApp {
           }
         } else if (typeof raw === 'number') {
           rawValue = raw
-          value =
-            propertyType === 'float' || propertyType === 'int'
-              ? this.formatLengthSafe(db, raw)
-              : String(raw)
+          value = this.formatNumberProperty(db, prop.name, propertyType, raw)
         } else if (typeof raw === 'boolean') {
           rawValue = raw
           value = raw ? 'True' : 'False'
@@ -536,6 +590,27 @@ class CadViewerApp {
       rawValue: raw,
       propertyType
     }
+  }
+
+  private formatNumberProperty(
+    db: AcDbDatabase,
+    name: string,
+    type: CadPropertyType,
+    raw: number
+  ): string {
+    try {
+      if (LENGTH_PROPERTIES.has(name)) return formatUncalibratedLength(db, raw)
+      if (name === 'area') return formatUncalibratedArea(db, raw)
+      if (ANGLE_PROPERTIES.has(name)) return formatMeasurementAngle(db, raw)
+      if (name === 'totalAngle') {
+        return formatMeasurementAngle(db, (raw * Math.PI) / 180)
+      }
+    } catch {
+      return String(raw)
+    }
+    if (COORDINATE_PROPERTY.test(name)) return this.formatLengthSafe(db, raw)
+    // Counts, normals, factors: plain number, no unit.
+    return type === 'int' ? String(raw) : String(Number(raw.toFixed(6)))
   }
 
   private formatLengthSafe(db: AcDbDatabase, value: number): string {
